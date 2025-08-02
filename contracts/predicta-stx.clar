@@ -197,3 +197,51 @@
 (define-read-only (get-user-prediction (market-id uint) (user principal))
   (map-get? user-predictions {market-id: market-id, user: user})
 )
+
+;; Get Contract STX Balance
+(define-read-only (get-contract-balance)
+  (stx-get-balance (as-contract tx-sender))
+)
+
+;; ADMINISTRATIVE FUNCTIONS
+
+;; Update Oracle Address
+;; Allows contract owner to change the authorized oracle
+(define-public (set-oracle-address (new-address principal))
+  (begin
+    (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+    (asserts! (is-eq new-address new-address) err-invalid-parameter)
+    (ok (var-set oracle-address new-address))
+  )
+)
+
+;; Adjust Minimum Stake Requirement
+;; Updates the minimum STX amount required for predictions
+(define-public (set-minimum-stake (new-minimum uint))
+  (begin
+    (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+    (asserts! (> new-minimum u0) err-invalid-parameter)
+    (ok (var-set minimum-stake new-minimum))
+  )
+)
+
+;; Modify Platform Fee Structure
+;; Adjusts the percentage fee taken from winnings
+(define-public (set-fee-percentage (new-fee uint))
+  (begin
+    (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+    (asserts! (<= new-fee u100) err-invalid-parameter)
+    (ok (var-set fee-percentage new-fee))
+  )
+)
+
+;; Platform Fee Withdrawal
+;; Enables contract owner to withdraw accumulated fees
+(define-public (withdraw-fees (amount uint))
+  (begin
+    (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+    (asserts! (<= amount (stx-get-balance (as-contract tx-sender))) err-insufficient-balance)
+    (try! (as-contract (stx-transfer? amount (as-contract tx-sender) contract-owner)))
+    (ok amount)
+  )
+)
